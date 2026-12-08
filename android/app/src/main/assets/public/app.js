@@ -1,4 +1,4 @@
-const API = "http://192.168.50.251:8081/api";
+const API = "https://onrender.com";
 
 const login = document.getElementById("login");
 const registro = document.getElementById("registro");
