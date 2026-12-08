@@ -9,8 +9,6 @@ jobs:
         with:
           node-version: '20'
       - run: npm install
-      - run: npx cap sync
-      - run: npx cap sync
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
