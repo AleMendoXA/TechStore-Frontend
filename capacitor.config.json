@@ -1,9 +1,5 @@
 {
   "appId": "com.sebastian.techstore",
   "appName": "TechStore",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "http",
-    "cleartext": true
-  }
+  "webDir": "www"
 }
