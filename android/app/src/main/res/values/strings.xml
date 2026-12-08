@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TechStore</string>
+    <string name="title_activity_main">TechStore</string>
+    <string name="package_name">com.sebastian.techstore</string>
+    <string name="custom_url_scheme">com.sebastian.techstore</string>
+</resources>
