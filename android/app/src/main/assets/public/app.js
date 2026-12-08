@@ -1,4 +1,4 @@
-const API = "https://techstore-backend-5826about:sanitized";
+const API = "https://techstore-backend-5826.onhttps://render.com";
 
 const login = document.getElementById("login");
 const registro = document.getElementById("registro");
