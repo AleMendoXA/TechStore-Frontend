@@ -1,4 +1,4 @@
-* {
+*, *::before, *::after {
   box-sizing: border-box;
 }
 
@@ -24,7 +24,6 @@ body {
 .oculto {
   display: none !important;
 }
-
 
 .encabezado {
   background: linear-gradient(90deg, #111827, #1f2937);
@@ -69,7 +68,6 @@ body {
   color: #d1d5db;
   font-size: 14px;
 }
-
 
 button {
   font: inherit;
@@ -157,7 +155,6 @@ input:focus {
   outline: 2px solid var(--azul);
   border-color: transparent;
 }
-
 
 .tarjeta-login {
   background: var(--blanco);
@@ -398,7 +395,6 @@ input:focus {
   padding-top: 12px;
   font-size: 18px;
 }
-
 
 @media (max-width: 600px) {
   .encabezado {
