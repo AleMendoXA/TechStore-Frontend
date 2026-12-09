@@ -1,4 +1,6 @@
+
 const API = "https://techstore-backend-b8qh.onrender.com/api";
+const IMAGENES = "https://techstore-visual.onrender.com/";
 
 const login = document.getElementById("login");
 const registro = document.getElementById("registro");
@@ -28,7 +30,9 @@ let productos = [];
 let usuarioActual = "";
 
 function formatoPrecio(valor) {
-  return "$" + Number(valor).toLocaleString("es-CO", { maximumFractionDigits: 0 });
+  return "$" + Number(valor).toLocaleString("es-CO", {
+    maximumFractionDigits: 0
+  });
 }
 
 function mostrarMensaje(elemento, texto, tipo) {
@@ -61,7 +65,8 @@ function mostrarRegistro() {
 }
 
 async function iniciarSesion() {
-  const usuario = usuarioInput.value.trim() || "demo";
+  const usuario = usuarioInput.value.trim();
+
   mostrarMensaje(errorLogin, "", "");
   btnLogin.disabled = true;
   btnLogin.textContent = "Entrando...";
@@ -70,24 +75,27 @@ async function iniciarSesion() {
     const respuesta = await fetch(`${API}/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: usuario, password: claveInput.value })
+      body: JSON.stringify({
+        username: usuario,
+        password: claveInput.value
+      })
     });
+
     const datos = await respuesta.json().catch(() => ({}));
 
-    if (respuesta.ok) {
-      abrirTienda(datos.username || usuario, datos.rol || "usuario");
+    if (!respuesta.ok) {
+      mostrarMensaje(
+        errorLogin,
+        datos.mensaje || "Usuario o contrasena incorrectos",
+        "error"
+      );
       return;
     }
 
-    if (respuesta.status === 401 || respuesta.status === 400) {
-      mostrarMensaje(errorLogin, datos.mensaje || "Usuario o contrasena incorrectos", "error");
-      return;
-    }
+    abrirTienda(datos.username || usuario, datos.rol || "usuario");
 
-    abrirTienda(usuario, "modo local");
   } catch (error) {
-    // Si el servidor bloquea o falla la red en /login, entra en modo contingencia
-    abrirTienda(usuario, "modo local");
+    mostrarMensaje(errorLogin, "No hay conexion con el servidor", "error");
   } finally {
     btnLogin.disabled = false;
     btnLogin.textContent = "Entrar";
@@ -96,53 +104,105 @@ async function iniciarSesion() {
 
 async function registrarse() {
   const usuario = nuevoUsuarioInput.value.trim();
+
   if (!usuario) {
     mostrarMensaje(errorRegistro, "Escribe un usuario", "error");
     return;
   }
 
   mostrarMensaje(errorRegistro, "", "");
+
   try {
     const respuesta = await fetch(`${API}/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: usuario, password: nuevaClaveInput.value })
+      body: JSON.stringify({
+        username: usuario,
+        password: nuevaClaveInput.value
+      })
     });
+
     const datos = await respuesta.json().catch(() => ({}));
 
-    if (!respuesta.ok && respuesta.status >= 400 && respuesta.status < 500) {
-      mostrarMensaje(errorRegistro, datos.mensaje || "No se pudo crear la cuenta", "error");
+    if (!respuesta.ok) {
+      mostrarMensaje(
+        errorRegistro,
+        datos.mensaje || "No se pudo crear la cuenta",
+        "error"
+      );
       return;
     }
 
     nuevoUsuarioInput.value = "";
     nuevaClaveInput.value = "";
+
     mostrarLogin();
     usuarioInput.value = usuario;
-    mostrarMensaje(errorLogin, datos.mensaje || "Cuenta lista para entrar", "exito");
+
+    mostrarMensaje(
+      errorLogin,
+      datos.mensaje || "Cuenta lista para entrar",
+      "exito"
+    );
+
   } catch (error) {
-    nuevoUsuarioInput.value = "";
-    nuevaClaveInput.value = "";
-    mostrarLogin();
-    usuarioInput.value = usuario;
-    mostrarMensaje(errorLogin, "Cuenta registrada en modo local. Ya puedes entrar.", "exito");
+    mostrarMensaje(errorRegistro, "No hay conexion con el servidor", "error");
   }
 }
 
 async function cargarProductos() {
   productosDiv.textContent = "Cargando productos...";
+
   try {
     const respuesta = await fetch(`${API}/products`);
-    if (!respuesta.ok) throw new Error("Estado " + respuesta.status);
+
+    if (!respuesta.ok) {
+      throw new Error("No se pudieron cargar los productos");
+    }
+
     productos = await respuesta.json();
     mostrarProductos();
+
   } catch (error) {
     productosDiv.textContent = "Error al cargar los productos: " + error.message;
   }
 }
 
+// Crear imagen de cada producto
+function crearImagen(producto) {
+  const contenedor = document.createElement("div");
+  contenedor.className = "imagen-producto";
+
+  if (producto.image_url) {
+    const img = document.createElement("img");
+    const ruta = producto.image_url.trim();
+
+    img.src = ruta.startsWith("http")
+      ? ruta
+      : IMAGENES + ruta.replace(/^\/+/, "");
+
+    img.alt = producto.name || "Imagen del producto";
+    img.loading = "lazy";
+
+    img.onerror = function () {
+      img.remove();
+      contenedor.textContent = "📦";
+      contenedor.classList.add("sin-imagen");
+    };
+
+    contenedor.appendChild(img);
+
+  } else {
+    contenedor.textContent = "📦";
+    contenedor.classList.add("sin-imagen");
+  }
+
+  return contenedor;
+}
+
 function mostrarProductos() {
   const texto = buscador.value.trim().toLowerCase();
+
   const filtrados = productos.filter((p) =>
     (p.name || "").toLowerCase().includes(texto) ||
     (p.description || "").toLowerCase().includes(texto)
@@ -157,6 +217,8 @@ function mostrarProductos() {
     const tarjeta = document.createElement("article");
     tarjeta.className = "tarjeta-producto";
 
+    const imagen = crearImagen(p);
+
     const nombre = document.createElement("h3");
     nombre.textContent = p.name;
 
@@ -169,7 +231,10 @@ function mostrarProductos() {
     precio.textContent = formatoPrecio(p.price);
 
     const stock = document.createElement("p");
-    stock.className = stockNumero <= 5 ? "stock stock-bajo" : "stock";
+    stock.className = stockNumero <= 5
+      ? "stock stock-bajo"
+      : "stock";
+
     stock.textContent = stockNumero <= 5
       ? `Ultimas ${stockNumero} unidades`
       : `Stock disponible: ${stockNumero}`;
@@ -180,14 +245,16 @@ function mostrarProductos() {
     boton.disabled = stockNumero <= 0;
     boton.addEventListener("click", () => agregar(p));
 
-    tarjeta.append(nombre, descripcion, precio, stock, boton);
+    tarjeta.append(imagen, nombre, descripcion, precio, stock, boton);
     productosDiv.appendChild(tarjeta);
   });
 }
 
 function agregar(producto) {
   mostrarMensaje(mensajePago, "", "");
+
   const existente = carrito.find((item) => item.id === producto.id);
+
   if (existente) {
     existente.cantidad++;
   } else {
@@ -198,12 +265,14 @@ function agregar(producto) {
       cantidad: 1
     });
   }
+
   mostrarCarrito();
 }
 
 function sumarUno(id) {
   const item = carrito.find((i) => i.id === id);
   if (!item) return;
+
   item.cantidad++;
   mostrarCarrito();
 }
@@ -211,11 +280,14 @@ function sumarUno(id) {
 function quitarUno(id) {
   const item = carrito.find((i) => i.id === id);
   if (!item) return;
+
   item.cantidad--;
+
   if (item.cantidad <= 0) {
     eliminar(id);
     return;
   }
+
   mostrarCarrito();
 }
 
@@ -246,7 +318,8 @@ function mostrarCarrito() {
 
     const detalle = document.createElement("span");
     detalle.className = "texto-suave";
-    detalle.textContent = `${item.cantidad} x ${formatoPrecio(item.precio)} = ${formatoPrecio(item.precio * item.cantidad)}`;
+    detalle.textContent =
+      `${item.cantidad} x ${formatoPrecio(item.precio)} = ${formatoPrecio(item.precio * item.cantidad)}`;
 
     info.append(nombre, detalle);
 
@@ -285,34 +358,43 @@ async function pagar() {
   btnPagar.disabled = true;
   btnPagar.textContent = "Procesando...";
 
-  const totalPedido = carrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
-
   try {
     const respuesta = await fetch(`${API}/orders`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: usuarioActual,
-        items: carrito.map((item) => ({ id: item.id, cantidad: item.cantidad }))
+        items: carrito.map((item) => ({
+          id: item.id,
+          cantidad: item.cantidad
+        }))
       })
     });
+
     const datos = await respuesta.json().catch(() => ({}));
 
-    if (respuesta.ok) {
-      carrito = [];
-      mostrarCarrito();
-      mostrarMensaje(mensajePago, `Pago aprobado. Pedido #${datos.pedido} por ${formatoPrecio(datos.total)}`, "exito");
-      cargarProductos();
+    if (!respuesta.ok) {
+      mostrarMensaje(
+        mensajePago,
+        datos.mensaje || "No se pudo completar el pago",
+        "error"
+      );
       return;
     }
 
     carrito = [];
     mostrarCarrito();
-    mostrarMensaje(mensajePago, `Pago simulado aprobado por ${formatoPrecio(totalPedido)}`, "exito");
+
+    mostrarMensaje(
+      mensajePago,
+      `Pago aprobado. Pedido #${datos.pedido} por ${formatoPrecio(datos.total)}`,
+      "exito"
+    );
+
+    cargarProductos();
+
   } catch (error) {
-    carrito = [];
-    mostrarCarrito();
-    mostrarMensaje(mensajePago, `Pago simulado aprobado por ${formatoPrecio(totalPedido)}`, "exito");
+    mostrarMensaje(mensajePago, "No hay conexion con el servidor", "error");
   } finally {
     btnPagar.textContent = "Pagar";
     btnPagar.disabled = carrito.length === 0;
@@ -325,10 +407,13 @@ function cerrarSesion() {
   claveInput.value = "";
   claveInput.type = "password";
   mostrarClave.checked = false;
+
   mostrarCarrito();
   mostrarMensaje(mensajePago, "", "");
+
   tienda.classList.add("oculto");
   infoUsuario.classList.add("oculto");
+
   mostrarLogin();
 }
 
@@ -337,20 +422,25 @@ document.getElementById("btn-ir-registro").addEventListener("click", mostrarRegi
 document.getElementById("btn-registrar").addEventListener("click", registrarse);
 document.getElementById("btn-volver-login").addEventListener("click", mostrarLogin);
 document.getElementById("btn-salir").addEventListener("click", cerrarSesion);
+
 btnPagar.addEventListener("click", pagar);
 
 usuarioInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") claveInput.focus();
 });
+
 claveInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") iniciarSesion();
 });
+
 nuevaClaveInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") registrarse();
 });
+
 mostrarClave.addEventListener("change", () => {
   claveInput.type = mostrarClave.checked ? "text" : "password";
 });
+
 buscador.addEventListener("input", mostrarProductos);
 
 mostrarCarrito();
