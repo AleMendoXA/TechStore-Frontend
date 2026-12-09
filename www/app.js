@@ -1,6 +1,4 @@
-const SUBDOMINIO = "techstore-backend-5826";
-const DOMINIO = ["on", "render", ".com"].join("");
-const API = `https://${SUBDOMINIO}.${DOMINIO}/api`;
+const API = "https://techstore-backend-5826.onrender.com/api";
 
 const login = document.getElementById("login");
 const registro = document.getElementById("registro");
@@ -29,20 +27,6 @@ let carrito = [];
 let productos = [];
 let usuarioActual = "";
 
-if (mostrarClave) {
-  mostrarClave.addEventListener("change", () => {
-    claveInput.type = mostrarClave.checked ? "text" : "password";
-  });
-}
-
-document.getElementById("btn-login")?.addEventListener("click", iniciarSesion);
-document.getElementById("btn-ir-registro")?.addEventListener("click", mostrarRegistro);
-document.getElementById("btn-volver-login")?.addEventListener("click", mostrarLogin);
-document.getElementById("btn-registrar")?.addEventListener("click", registrarse);
-document.getElementById("btn-salir")?.addEventListener("click", cerrarSesion);
-buscador?.addEventListener("input", mostrarProductos);
-btnPagar?.addEventListener("click", pagar);
-
 function formatoPrecio(valor) {
   return "$" + Number(valor).toLocaleString("es-CO", { maximumFractionDigits: 0 });
 }
@@ -66,18 +50,8 @@ function mostrarRegistro() {
   nuevoUsuarioInput.focus();
 }
 
-function cerrarSesion() {
-  usuarioActual = "";
-  carrito = [];
-  mostrarCarrito();
-  tienda.classList.add("oculto");
-  infoUsuario.classList.add("oculto");
-  claveInput.value = "";
-  mostrarLogin();
-}
-
 async function iniciarSesion() {
-  mostrarMensaje(errorLogin, "Conectando con el servidor...", "");
+  mostrarMensaje(errorLogin, "", "");
   btnLogin.disabled = true;
   btnLogin.textContent = "Entrando...";
 
@@ -85,26 +59,15 @@ async function iniciarSesion() {
     const respuesta = await fetch(`${API}/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: usuarioInput.value.trim(),
-        password: claveInput.value
-      })
+      body: JSON.stringify({ username: usuarioInput.value.trim(), password: claveInput.value })
     });
-
-    const texto = await respuesta.text();
-    let datos = {};
-    try {
-      datos = JSON.parse(texto);
-    } catch {
-      throw new Error(`Respuesta no válida (${respuesta.status})`);
-    }
+    const datos = await respuesta.json();
 
     if (!respuesta.ok) {
-      mostrarMensaje(errorLogin, datos.mensaje || "Usuario o contraseña incorrectos", "error");
+      mostrarMensaje(errorLogin, datos.mensaje || "No se pudo iniciar sesion", "error");
       return;
     }
 
-    mostrarMensaje(errorLogin, "", "");
     usuarioActual = datos.username;
     bienvenida.textContent = `Sesion: ${datos.username} (${datos.rol})`;
     infoUsuario.classList.remove("oculto");
@@ -112,7 +75,7 @@ async function iniciarSesion() {
     tienda.classList.remove("oculto");
     cargarProductos();
   } catch (error) {
-    mostrarMensaje(errorLogin, `Error de conexión (${error.message}) -> ${API}`, "error");
+    mostrarMensaje(errorLogin, "No hay conexion con el servidor", "error");
   } finally {
     btnLogin.disabled = false;
     btnLogin.textContent = "Entrar";
@@ -120,15 +83,12 @@ async function iniciarSesion() {
 }
 
 async function registrarse() {
-  mostrarMensaje(errorRegistro, "Creando cuenta...", "");
+  mostrarMensaje(errorRegistro, "", "");
   try {
     const respuesta = await fetch(`${API}/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: nuevoUsuarioInput.value.trim(),
-        password: nuevaClaveInput.value
-      })
+      body: JSON.stringify({ username: nuevoUsuarioInput.value.trim(), password: nuevaClaveInput.value })
     });
     const datos = await respuesta.json();
 
@@ -144,20 +104,35 @@ async function registrarse() {
     usuarioInput.value = usuarioCreado;
     mostrarMensaje(errorLogin, datos.mensaje, "exito");
   } catch (error) {
-    mostrarMensaje(errorRegistro, `Error de conexión (${error.message})`, "error");
+    mostrarMensaje(errorRegistro, "No hay conexion con el servidor", "error");
   }
 }
 
 async function cargarProductos() {
-  productosDiv.textContent = "Cargando catálogo...";
   try {
     const respuesta = await fetch(`${API}/products`);
-    if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+    if (!respuesta.ok) throw new Error("No se pudieron cargar los productos");
     productos = await respuesta.json();
     mostrarProductos();
   } catch (error) {
     productosDiv.textContent = "Error al cargar los productos: " + error.message;
   }
+}
+
+function crearImagen(producto) {
+  if (producto.image_url) {
+    const img = document.createElement("img");
+    img.className = "imagen-producto";
+    img.src = producto.image_url;
+    img.alt = producto.name;
+    img.loading = "lazy";
+    return img;
+  }
+
+  const sinImagen = document.createElement("div");
+  sinImagen.className = "imagen-producto sin-imagen";
+  sinImagen.textContent = "📦";
+  return sinImagen;
 }
 
 function mostrarProductos() {
@@ -174,6 +149,8 @@ function mostrarProductos() {
 
     const tarjeta = document.createElement("article");
     tarjeta.className = "tarjeta-producto";
+
+    const imagen = crearImagen(p);
 
     const nombre = document.createElement("h3");
     nombre.textContent = p.name;
@@ -197,7 +174,7 @@ function mostrarProductos() {
     boton.textContent = "Agregar al carrito";
     boton.addEventListener("click", () => agregar(p));
 
-    tarjeta.append(nombre, descripcion, precio, stock, boton);
+    tarjeta.append(imagen, nombre, descripcion, precio, stock, boton);
     productosDiv.appendChild(tarjeta);
   });
 }
@@ -293,8 +270,9 @@ function mostrarCarrito() {
 async function pagar() {
   if (carrito.length === 0) return;
 
-  mostrarMensaje(mensajePago, "Procesando compra...", "");
+  mostrarMensaje(mensajePago, "", "");
   btnPagar.disabled = true;
+  btnPagar.textContent = "Procesando...";
 
   try {
     const respuesta = await fetch(`${API}/orders`, {
@@ -302,7 +280,7 @@ async function pagar() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: usuarioActual,
-        items: carrito
+        items: carrito.map((item) => ({ id: item.id, cantidad: item.cantidad }))
       })
     });
     const datos = await respuesta.json();
@@ -313,3 +291,49 @@ async function pagar() {
     }
 
     carrito = [];
+    mostrarCarrito();
+    mostrarMensaje(mensajePago, `Pago aprobado. Pedido #${datos.pedido} por ${formatoPrecio(datos.total)}`, "exito");
+    cargarProductos();
+  } catch (error) {
+    mostrarMensaje(mensajePago, "No hay conexion con el servidor", "error");
+  } finally {
+    btnPagar.textContent = "Pagar";
+    btnPagar.disabled = carrito.length === 0;
+  }
+}
+
+function cerrarSesion() {
+  carrito = [];
+  usuarioActual = "";
+  claveInput.value = "";
+  claveInput.type = "password";
+  mostrarClave.checked = false;
+  mostrarCarrito();
+  mostrarMensaje(mensajePago, "", "");
+  tienda.classList.add("oculto");
+  infoUsuario.classList.add("oculto");
+  mostrarLogin();
+}
+
+document.getElementById("btn-login").addEventListener("click", iniciarSesion);
+document.getElementById("btn-ir-registro").addEventListener("click", mostrarRegistro);
+document.getElementById("btn-registrar").addEventListener("click", registrarse);
+document.getElementById("btn-volver-login").addEventListener("click", mostrarLogin);
+document.getElementById("btn-salir").addEventListener("click", cerrarSesion);
+btnPagar.addEventListener("click", pagar);
+
+usuarioInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") claveInput.focus();
+});
+claveInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") iniciarSesion();
+});
+nuevaClaveInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") registrarse();
+});
+mostrarClave.addEventListener("change", () => {
+  claveInput.type = mostrarClave.checked ? "text" : "password";
+});
+buscador.addEventListener("input", mostrarProductos);
+
+mostrarCarrito();
