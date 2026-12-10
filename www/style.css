@@ -835,3 +835,37 @@ input:focus-visible {
     font-size: 12px;
   }
 }
+
+/* =========================================================
+   17. RECUPERACIÓN DE CONTRASEÑA
+========================================================= */
+
+#btn-olvido {
+  display: block;
+  margin: 12px auto;
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--azul);
+  border: 1px solid var(--azul);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.3s;
+}
+
+#btn-olvido:hover {
+  background: var(--azul);
+  color: white;
+}
+
+#mensaje-olvido {
+  margin: 10px auto;
+  padding: 12px;
+  max-width: 350px;
+  text-align: center;
+  line-height: 1.5;
+  border-radius: 8px;
+  background: var(--tarjeta);
+  color: #cbd5e1;
+  font-size: 13px;
+}

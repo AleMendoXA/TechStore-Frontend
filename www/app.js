@@ -398,11 +398,19 @@ async function cerrarSesion() {
 }
 
 $("btn-login").addEventListener("click", iniciarSesion);
+
+// Recuperación de contraseña
+$("btn-olvido").addEventListener("click", () => {
+  $("mensaje-olvido").classList.toggle("oculto");
+});
+
 $("btn-ir-registro").addEventListener("click", mostrarRegistro);
 $("btn-registrar").addEventListener("click", registrarse);
 $("btn-volver-login").addEventListener("click", mostrarLogin);
 $("btn-salir").addEventListener("click", cerrarSesion);
 btnPagar.addEventListener("click", pagar);
+
+
 usuarioInput.addEventListener("keydown", e => { if (e.key === "Enter") claveInput.focus(); });
 claveInput.addEventListener("keydown", e => { if (e.key === "Enter") iniciarSesion(); });
 nuevaClaveInput.addEventListener("keydown", e => { if (e.key === "Enter") registrarse(); });
