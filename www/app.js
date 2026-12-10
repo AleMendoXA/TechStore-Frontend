@@ -14,6 +14,9 @@ const totalSpan = $("total"), bienvenida = $("bienvenida"), btnPagar = $("btn-pa
 
 let carrito = [], productos = [], usuarioActual = "", rolActual = "", tokenSesion = "";
 
+// Elementos del formulario de recuperación (se crean en crearRecuperacion)
+let recuperar, recUsuario, recClave, recConfirmar, errorRec, btnRec;
+
 function formatoPrecio(valor) {
   return "$" + Number(valor).toLocaleString("es-CO", { maximumFractionDigits: 0 });
 }
@@ -27,6 +30,123 @@ function mostrarMensaje(el, texto, tipo = "") {
 function authHeaders() {
   return { "Content-Type": "application/json", Authorization: `Bearer ${tokenSesion}` };
 }
+
+// =====================================================
+// FORMULARIO DE RECUPERACIÓN (sin correo)
+// =====================================================
+
+function crearRecuperacion() {
+  recuperar = document.createElement("main");
+  recuperar.id = "recuperar";
+  recuperar.className = "tarjeta-login oculto";
+  recuperar.innerHTML = `
+    <div class="icono-login">🔑</div>
+    <h2>Recuperar contraseña</h2>
+    <p class="texto-suave centrado">Escribe tu usuario y tu nueva contraseña</p>
+
+    <label class="campo">
+      Usuario
+      <input id="recuperar-usuario" type="text" placeholder="Escribe tu usuario" autocomplete="username">
+    </label>
+
+    <label class="campo">
+      Nueva contraseña
+      <input id="recuperar-clave" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password">
+    </label>
+
+    <label class="campo">
+      Confirmar nueva contraseña
+      <input id="recuperar-confirmar" type="password" placeholder="Repite la nueva contraseña" autocomplete="new-password">
+    </label>
+
+    <p id="error-recuperar" class="mensaje"></p>
+
+    <button id="btn-recuperar" class="boton-principal">Guardar nueva contraseña</button>
+
+    <button id="btn-volver-recuperar" class="boton-secundario">Volver a iniciar sesión</button>`;
+
+  login.after(recuperar);
+
+  recUsuario = $("recuperar-usuario");
+  recClave = $("recuperar-clave");
+  recConfirmar = $("recuperar-confirmar");
+  errorRec = $("error-recuperar");
+  btnRec = $("btn-recuperar");
+
+  btnRec.addEventListener("click", recuperarContrasena);
+  $("btn-volver-recuperar").addEventListener("click", mostrarLogin);
+}
+
+function abrirRecuperacion() {
+  login.classList.add("oculto");
+  registro.classList.add("oculto");
+  recuperar.classList.remove("oculto");
+
+  recUsuario.value = "";
+  recClave.value = "";
+  recConfirmar.value = "";
+  mostrarMensaje(errorRec, "");
+  mostrarMensaje(errorLogin, "");
+  recUsuario.focus();
+}
+
+async function recuperarContrasena() {
+  const username = recUsuario.value.trim();
+  const newPassword = recClave.value;
+  const confirmar = recConfirmar.value;
+
+  if (!username || !newPassword || !confirmar) {
+    mostrarMensaje(errorRec, "Completa todos los campos.", "error");
+    return;
+  }
+
+  if (newPassword !== confirmar) {
+    mostrarMensaje(errorRec, "Las contraseñas nuevas no coinciden.", "error");
+    return;
+  }
+
+  if (newPassword.length < 8) {
+    mostrarMensaje(errorRec, "La nueva contraseña debe tener al menos 8 caracteres.", "error");
+    return;
+  }
+
+  btnRec.disabled = true;
+  btnRec.textContent = "Guardando...";
+  mostrarMensaje(errorRec, "");
+
+  try {
+    const r = await fetch(`${API}/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, newPassword })
+    });
+
+    const d = await r.json().catch(() => ({}));
+
+    if (!r.ok) {
+      mostrarMensaje(errorRec, d.mensaje || "No se pudo cambiar la contraseña.", "error");
+      return;
+    }
+
+    recUsuario.value = "";
+    recClave.value = "";
+    recConfirmar.value = "";
+
+    mostrarLogin();
+    usuarioInput.value = username;
+    mostrarMensaje(errorLogin, d.mensaje || "Contraseña actualizada. Ya puedes iniciar sesión.", "exito");
+
+  } catch {
+    mostrarMensaje(errorRec, "No hay conexión con el servidor.", "error");
+  } finally {
+    btnRec.disabled = false;
+    btnRec.textContent = "Guardar nueva contraseña";
+  }
+}
+
+// =====================================================
+// PANELES DE LA SESIÓN
+// =====================================================
 
 function crearPaneles() {
   const cambio = document.createElement("section");
@@ -99,6 +219,7 @@ function mostrarPanel(id) {
 
 function mostrarLogin() {
   registro.classList.add("oculto");
+  if (recuperar) recuperar.classList.add("oculto");
   login.classList.remove("oculto");
   mostrarMensaje(errorLogin, "");
   usuarioInput.focus();
@@ -106,6 +227,7 @@ function mostrarLogin() {
 
 function mostrarRegistro() {
   login.classList.add("oculto");
+  if (recuperar) recuperar.classList.add("oculto");
   registro.classList.remove("oculto");
   mostrarMensaje(errorRegistro, "");
   nuevoUsuarioInput.focus();
@@ -118,6 +240,7 @@ function abrirTienda(nombre, rol) {
   infoUsuario.classList.remove("oculto");
   login.classList.add("oculto");
   registro.classList.add("oculto");
+  if (recuperar) recuperar.classList.add("oculto");
   tienda.classList.remove("oculto");
   $("btn-admin").classList.toggle("oculto", rol !== "ADMINISTRADOR");
   ocultarPaneles();
@@ -184,6 +307,7 @@ async function iniciarSesion() {
       $("clave-confirmar").value = "";
       login.classList.add("oculto");
       registro.classList.add("oculto");
+      if (recuperar) recuperar.classList.add("oculto");
       infoUsuario.classList.add("oculto");
       mostrarPanel("panel-cambio");
     } else {
@@ -683,12 +807,14 @@ async function cerrarSesion() {
   cerrarInterfaz();
 }
 
+// =====================================================
+// EVENTOS
+// =====================================================
+
 $("btn-login").addEventListener("click", iniciarSesion);
 
-// NUEVO: mensaje de recuperación (el administrador restablece la contraseña)
-$("btn-olvide").addEventListener("click", () => {
-  mostrarMensaje(errorLogin, "Debes solicitar al administrador de TechStore el restablecimiento de tu contraseña.", "");
-});
+// Abre el formulario de recuperación (usuario + nueva contraseña)
+$("btn-olvide").addEventListener("click", abrirRecuperacion);
 
 $("btn-ir-registro").addEventListener("click", mostrarRegistro);
 $("btn-registrar").addEventListener("click", registrarse);
@@ -714,5 +840,6 @@ mostrarClave.addEventListener("change", () => {
 
 buscador.addEventListener("input", mostrarProductos);
 
+crearRecuperacion();
 crearPaneles();
 mostrarCarrito();
