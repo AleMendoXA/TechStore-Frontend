@@ -1,356 +1,413 @@
-const API = "https://techstore-backend-b8qh.onrender.com/api";
+// TECHSTORE - Frontend conectado al backend con sesiones Bearer
+// Para probar en el PC con el backend local encendido:
+const API = "http://localhost:3000/api";
+// Para publicar en Render, cambiar la línea anterior por:
+// const API = "https://techstore-backend-b8qh.onrender.com/api";
+const IMAGENES = "https://techstore-visual.onrender.com/";
+const $ = (id) => document.getElementById(id);
 
-const login = document.getElementById("login");
-const registro = document.getElementById("registro");
-const tienda = document.getElementById("tienda");
-const infoUsuario = document.getElementById("info-usuario");
-const usuarioInput = document.getElementById("usuario");
-const claveInput = document.getElementById("clave");
-const mostrarClave = document.getElementById("mostrar-clave");
-const btnLogin = document.getElementById("btn-login");
-const errorLogin = document.getElementById("error-login");
-const nuevoUsuarioInput = document.getElementById("nuevo-usuario");
-const nuevaClaveInput = document.getElementById("nueva-clave");
-const errorRegistro = document.getElementById("error-registro");
-const buscador = document.getElementById("buscador");
-const productosDiv = document.getElementById("productos");
-const sinResultados = document.getElementById("sin-resultados");
-const carritoLista = document.getElementById("carrito-lista");
-const carritoVacio = document.getElementById("carrito-vacio");
-const contador = document.getElementById("contador");
-const totalSpan = document.getElementById("total");
-const bienvenida = document.getElementById("bienvenida");
-const btnPagar = document.getElementById("btn-pagar");
-const mensajePago = document.getElementById("mensaje-pago");
+const login = $("login"), registro = $("registro"), tienda = $("tienda");
+const infoUsuario = $("info-usuario"), usuarioInput = $("usuario"), claveInput = $("clave");
+const mostrarClave = $("mostrar-clave"), btnLogin = $("btn-login"), errorLogin = $("error-login");
+const nuevoUsuarioInput = $("nuevo-usuario"), nuevaClaveInput = $("nueva-clave"), errorRegistro = $("error-registro");
+const buscador = $("buscador"), productosDiv = $("productos"), sinResultados = $("sin-resultados");
+const carritoLista = $("carrito-lista"), carritoVacio = $("carrito-vacio"), contador = $("contador");
+const totalSpan = $("total"), bienvenida = $("bienvenida"), btnPagar = $("btn-pagar"), mensajePago = $("mensaje-pago");
 
-let carrito = [];
-let productos = [];
-let usuarioActual = "";
+let carrito = [], productos = [], usuarioActual = "", rolActual = "", tokenSesion = "";
 
 function formatoPrecio(valor) {
   return "$" + Number(valor).toLocaleString("es-CO", { maximumFractionDigits: 0 });
 }
-
-function mostrarMensaje(elemento, texto, tipo) {
-  elemento.textContent = texto;
-  elemento.className = `mensaje ${tipo || ""}`.trim();
+function mostrarMensaje(el, texto, tipo = "") {
+  if (!el) return;
+  el.textContent = texto;
+  el.className = `mensaje ${tipo}`.trim();
 }
+function authHeaders() {
+  return { "Content-Type": "application/json", Authorization: `Bearer ${tokenSesion}` };
+}
+function crearPaneles() {
+  const cambio = document.createElement("section");
+  cambio.id = "panel-cambio";
+  cambio.className = "panel-extra oculto";
+  cambio.innerHTML = `
+    <h2>Cambiar contraseña</h2>
+    <p class="texto-suave" id="texto-cambio">Actualiza tu contraseña para continuar.</p>
+    <label class="campo">Contraseña actual<input id="clave-actual" type="password" autocomplete="current-password"></label>
+    <label class="campo">Nueva contraseña<input id="clave-nueva" type="password" autocomplete="new-password"></label>
+    <label class="campo">Confirmar nueva contraseña<input id="clave-confirmar" type="password" autocomplete="new-password"></label>
+    <p id="error-cambio" class="mensaje"></p>
+    <button id="btn-cambiar" class="boton-principal">Actualizar contraseña</button>`;
+  document.body.appendChild(cambio);
 
-function abrirTienda(nombreUsuario, rolUsuario) {
-  usuarioActual = nombreUsuario || "invitado";
-  bienvenida.textContent = `Sesion: ${usuarioActual} (${rolUsuario || "cliente"})`;
+  const admin = document.createElement("section");
+  admin.id = "panel-admin";
+  admin.className = "panel-extra oculto";
+  admin.innerHTML = `
+    <div class="panel-titulo"><div><h2>Administración de usuarios</h2>
+    <p class="texto-suave">Verifica la identidad del usuario antes de restablecer su acceso.</p></div>
+    <button id="btn-actualizar-usuarios" class="boton-secundario boton-auto">Actualizar lista</button></div>
+    <p id="mensaje-admin" class="mensaje"></p>
+    <div class="tabla-contenedor"><table class="tabla-usuarios">
+    <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead>
+    <tbody id="lista-usuarios"><tr><td colspan="4">Pulsa «Actualizar lista».</td></tr></tbody>
+    </table></div><div id="resultado-temporal" class="resultado-temporal oculto"></div>`;
+  document.body.appendChild(admin);
+
+  const cuenta = document.createElement("section");
+  cuenta.id = "panel-cuenta";
+  cuenta.className = "panel-extra oculto";
+  cuenta.innerHTML = `
+    <h2>Desactivar mi cuenta</h2>
+    <p class="texto-suave">Se desactivará el acceso a tu cuenta. Tu historial de pedidos se conservará.</p>
+    <label class="campo">Confirma tu contraseña<input id="clave-eliminar" type="password" autocomplete="current-password"></label>
+    <p id="mensaje-cuenta" class="mensaje"></p>
+    <button id="btn-eliminar-cuenta" class="boton-peligro">Desactivar mi cuenta</button>`;
+  document.body.appendChild(cuenta);
+
+  const controles = document.createElement("div");
+  controles.id = "controles-cuenta";
+  controles.className = "controles-cuenta";
+  controles.innerHTML = `
+    <button id="btn-mi-clave" class="boton-secundario boton-auto">Cambiar contraseña</button>
+    <button id="btn-mi-cuenta" class="boton-secundario boton-auto">Mi cuenta</button>
+    <button id="btn-admin" class="boton-secundario boton-auto oculto">Administrar usuarios</button>`;
+  infoUsuario.appendChild(controles);
+
+  $("btn-cambiar").addEventListener("click", cambiarPassword);
+  $("btn-actualizar-usuarios").addEventListener("click", cargarUsuarios);
+  $("btn-eliminar-cuenta").addEventListener("click", desactivarCuenta);
+  $("btn-mi-clave").addEventListener("click", () => mostrarPanel("panel-cambio"));
+  $("btn-mi-cuenta").addEventListener("click", () => mostrarPanel("panel-cuenta"));
+  $("btn-admin").addEventListener("click", () => { mostrarPanel("panel-admin"); cargarUsuarios(); });
+}
+function ocultarPaneles() {
+  ["panel-cambio", "panel-admin", "panel-cuenta"].forEach(id => $(id).classList.add("oculto"));
+}
+function mostrarPanel(id) {
+  ocultarPaneles();
+  $(id).classList.remove("oculto");
+  $(id).scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function mostrarLogin() {
+  registro.classList.add("oculto");
+  login.classList.remove("oculto");
+  mostrarMensaje(errorLogin, "");
+  usuarioInput.focus();
+}
+function mostrarRegistro() {
+  login.classList.add("oculto");
+  registro.classList.remove("oculto");
+  mostrarMensaje(errorRegistro, "");
+  nuevoUsuarioInput.focus();
+}
+function abrirTienda(nombre, rol) {
+  usuarioActual = nombre;
+  rolActual = rol;
+  bienvenida.textContent = `Sesión: ${nombre} (${rol})`;
   infoUsuario.classList.remove("oculto");
   login.classList.add("oculto");
   registro.classList.add("oculto");
   tienda.classList.remove("oculto");
+  $("btn-admin").classList.toggle("oculto", rol !== "ADMINISTRADOR");
+  ocultarPaneles();
   cargarProductos();
 }
-
-function mostrarLogin() {
-  registro.classList.add("oculto");
-  login.classList.remove("oculto");
-  mostrarMensaje(errorLogin, "", "");
-  usuarioInput.focus();
+function cerrarInterfaz() {
+  carrito = [];
+  productos = [];
+  usuarioActual = "";
+  rolActual = "";
+  tokenSesion = "";
+  claveInput.value = "";
+  claveInput.type = "password";
+  mostrarClave.checked = false;
+  mostrarCarrito();
+  mostrarMensaje(mensajePago, "");
+  tienda.classList.add("oculto");
+  infoUsuario.classList.add("oculto");
+  ocultarPaneles();
+  $("btn-admin").classList.add("oculto");
+  mostrarLogin();
 }
-
-function mostrarRegistro() {
-  login.classList.add("oculto");
-  registro.classList.remove("oculto");
-  mostrarMensaje(errorRegistro, "", "");
-  nuevoUsuarioInput.focus();
-}
-
 async function iniciarSesion() {
-  const usuario = usuarioInput.value.trim() || "demo";
-  mostrarMensaje(errorLogin, "", "");
+  const username = usuarioInput.value.trim();
+  if (!username || !claveInput.value) {
+    mostrarMensaje(errorLogin, "Escribe usuario y contraseña.", "error");
+    return;
+  }
   btnLogin.disabled = true;
   btnLogin.textContent = "Entrando...";
-
+  mostrarMensaje(errorLogin, "");
   try {
-    const respuesta = await fetch(`${API}/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: usuario, password: claveInput.value })
+    const r = await fetch(`${API}/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password: claveInput.value })
     });
-    const datos = await respuesta.json().catch(() => ({}));
-
-    if (respuesta.ok) {
-      abrirTienda(datos.username || usuario, datos.rol || "usuario");
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      mostrarMensaje(errorLogin, d.mensaje || "Usuario o contraseña incorrectos.", "error");
       return;
     }
-
-    if (respuesta.status === 401 || respuesta.status === 400) {
-      mostrarMensaje(errorLogin, datos.mensaje || "Usuario o contrasena incorrectos", "error");
+    if (!d.token) {
+      mostrarMensaje(errorLogin, "El servidor no devolvió el token de sesión.", "error");
       return;
     }
-
-    abrirTienda(usuario, "modo local");
-  } catch (error) {
-    // Si el servidor bloquea o falla la red en /login, entra en modo contingencia
-    abrirTienda(usuario, "modo local");
+    tokenSesion = d.token;
+    usuarioActual = d.username || username;
+    rolActual = d.rol || "USUARIO";
+    if (d.debeCambiarPassword) {
+      $("texto-cambio").textContent = "Tu contraseña es temporal. Debes cambiarla antes de entrar a la tienda.";
+      $("clave-actual").value = claveInput.value;
+      $("clave-nueva").value = "";
+      $("clave-confirmar").value = "";
+      login.classList.add("oculto");
+      registro.classList.add("oculto");
+      infoUsuario.classList.add("oculto");
+      mostrarPanel("panel-cambio");
+    } else {
+      abrirTienda(usuarioActual, rolActual);
+      claveInput.value = "";
+    }
+  } catch {
+    mostrarMensaje(errorLogin, "No hay conexión. Comprueba que el backend local esté encendido.", "error");
   } finally {
     btnLogin.disabled = false;
     btnLogin.textContent = "Entrar";
   }
 }
-
-async function registrarse() {
-  const usuario = nuevoUsuarioInput.value.trim();
-  if (!usuario) {
-    mostrarMensaje(errorRegistro, "Escribe un usuario", "error");
-    return;
+async function cambiarPassword() {
+  const currentPassword = $("clave-actual").value;
+  const newPassword = $("clave-nueva").value;
+  if (!currentPassword || !newPassword || !$("clave-confirmar").value) {
+    mostrarMensaje($("error-cambio"), "Completa todos los campos.", "error"); return;
   }
-
-  mostrarMensaje(errorRegistro, "", "");
+  if (newPassword !== $("clave-confirmar").value) {
+    mostrarMensaje($("error-cambio"), "Las contraseñas nuevas no coinciden.", "error"); return;
+  }
+  if (newPassword.length < 8) {
+    mostrarMensaje($("error-cambio"), "La nueva contraseña debe tener al menos 8 caracteres.", "error"); return;
+  }
+  const b = $("btn-cambiar");
+  b.disabled = true; b.textContent = "Actualizando...";
   try {
-    const respuesta = await fetch(`${API}/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: usuario, password: nuevaClaveInput.value })
+    const r = await fetch(`${API}/change-password`, {
+      method: "POST", headers: authHeaders(),
+      body: JSON.stringify({ currentPassword, newPassword })
     });
-    const datos = await respuesta.json().catch(() => ({}));
-
-    if (!respuesta.ok && respuesta.status >= 400 && respuesta.status < 500) {
-      mostrarMensaje(errorRegistro, datos.mensaje || "No se pudo crear la cuenta", "error");
-      return;
-    }
-
-    nuevoUsuarioInput.value = "";
-    nuevaClaveInput.value = "";
-    mostrarLogin();
-    usuarioInput.value = usuario;
-    mostrarMensaje(errorLogin, datos.mensaje || "Cuenta lista para entrar", "exito");
-  } catch (error) {
-    nuevoUsuarioInput.value = "";
-    nuevaClaveInput.value = "";
-    mostrarLogin();
-    usuarioInput.value = usuario;
-    mostrarMensaje(errorLogin, "Cuenta registrada en modo local. Ya puedes entrar.", "exito");
-  }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { mostrarMensaje($("error-cambio"), d.mensaje || "No se pudo cambiar la contraseña.", "error"); return; }
+    $("clave-actual").value = $("clave-nueva").value = $("clave-confirmar").value = "";
+    claveInput.value = "";
+    abrirTienda(usuarioActual, rolActual);
+    mostrarMensaje(mensajePago, d.mensaje || "Contraseña actualizada.", "exito");
+  } catch {
+    mostrarMensaje($("error-cambio"), "No hay conexión con el servidor.", "error");
+  } finally { b.disabled = false; b.textContent = "Actualizar contraseña"; }
 }
-
+async function registrarse() {
+  const username = nuevoUsuarioInput.value.trim(), password = nuevaClaveInput.value;
+  if (!username || !password) { mostrarMensaje(errorRegistro, "Escribe usuario y contraseña.", "error"); return; }
+  try {
+    const r = await fetch(`${API}/register`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { mostrarMensaje(errorRegistro, d.mensaje || "No se pudo crear la cuenta.", "error"); return; }
+    nuevoUsuarioInput.value = ""; nuevaClaveInput.value = "";
+    mostrarLogin(); usuarioInput.value = username;
+    mostrarMensaje(errorLogin, d.mensaje || "Cuenta creada. Ya puedes iniciar sesión.", "exito");
+  } catch { mostrarMensaje(errorRegistro, "No hay conexión con el servidor.", "error"); }
+}
 async function cargarProductos() {
   productosDiv.textContent = "Cargando productos...";
   try {
-    const respuesta = await fetch(`${API}/products`);
-    if (!respuesta.ok) throw new Error("Estado " + respuesta.status);
-    productos = await respuesta.json();
+    const r = await fetch(`${API}/products`);
+    if (!r.ok) throw new Error("No se pudieron cargar los productos.");
+    productos = await r.json();
     mostrarProductos();
-  } catch (error) {
-    productosDiv.textContent = "Error al cargar los productos: " + error.message;
-  }
+  } catch (e) { productosDiv.textContent = `Error al cargar productos: ${e.message}`; }
 }
-
+function crearImagen(p) {
+  const box = document.createElement("div");
+  box.className = "imagen-producto";
+  if (!p.image_url) { box.textContent = "📦"; box.classList.add("sin-imagen"); return box; }
+  const img = document.createElement("img");
+  const ruta = String(p.image_url).trim();
+  img.src = ruta.startsWith("http") ? ruta : IMAGENES + ruta.replace(/^\/+/, "");
+  img.alt = p.name || "Imagen del producto";
+  img.loading = "lazy";
+  img.onerror = () => { img.remove(); box.textContent = "📦"; box.classList.add("sin-imagen"); };
+  box.appendChild(img);
+  return box;
+}
 function mostrarProductos() {
-  const texto = buscador.value.trim().toLowerCase();
-  const filtrados = productos.filter((p) =>
-    (p.name || "").toLowerCase().includes(texto) ||
-    (p.description || "").toLowerCase().includes(texto)
-  );
-
+  const q = buscador.value.trim().toLowerCase();
+  const filtrados = productos.filter(p =>
+    (p.name || "").toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q));
   productosDiv.innerHTML = "";
   sinResultados.classList.toggle("oculto", filtrados.length > 0);
-
-  filtrados.forEach((p) => {
-    const stockNumero = Number(p.stock);
-
-    const tarjeta = document.createElement("article");
-    tarjeta.className = "tarjeta-producto";
-
-    const nombre = document.createElement("h3");
-    nombre.textContent = p.name;
-
-    const descripcion = document.createElement("p");
-    descripcion.className = "descripcion";
-    descripcion.textContent = p.description || "";
-
-    const precio = document.createElement("p");
-    precio.className = "precio";
-    precio.textContent = formatoPrecio(p.price);
-
-    const stock = document.createElement("p");
-    stock.className = stockNumero <= 5 ? "stock stock-bajo" : "stock";
-    stock.textContent = stockNumero <= 5
-      ? `Ultimas ${stockNumero} unidades`
-      : `Stock disponible: ${stockNumero}`;
-
-    const boton = document.createElement("button");
-    boton.className = "boton-agregar";
-    boton.textContent = "Agregar al carrito";
-    boton.disabled = stockNumero <= 0;
-    boton.addEventListener("click", () => agregar(p));
-
-    tarjeta.append(nombre, descripcion, precio, stock, boton);
-    productosDiv.appendChild(tarjeta);
+  filtrados.forEach(p => {
+    const stock = Number(p.stock);
+    const card = document.createElement("article"); card.className = "tarjeta-producto";
+    const h = document.createElement("h3"); h.textContent = p.name;
+    const desc = document.createElement("p"); desc.className = "descripcion"; desc.textContent = p.description || "";
+    const price = document.createElement("p"); price.className = "precio"; price.textContent = formatoPrecio(p.price);
+    const qty = document.createElement("p"); qty.className = stock <= 5 ? "stock stock-bajo" : "stock";
+    qty.textContent = stock <= 5 ? `Últimas ${stock} unidades` : `Stock disponible: ${stock}`;
+    const add = document.createElement("button"); add.className = "boton-agregar";
+    add.textContent = "Agregar al carrito"; add.disabled = stock <= 0; add.addEventListener("click", () => agregar(p));
+    card.append(crearImagen(p), h, desc, price, qty, add); productosDiv.appendChild(card);
   });
 }
-
-function agregar(producto) {
-  mostrarMensaje(mensajePago, "", "");
-  const existente = carrito.find((item) => item.id === producto.id);
-  if (existente) {
-    existente.cantidad++;
-  } else {
-    carrito.push({
-      id: producto.id,
-      nombre: producto.name,
-      precio: Number(producto.price),
-      cantidad: 1
-    });
+function agregar(p) {
+  mostrarMensaje(mensajePago, "");
+  const found = carrito.find(x => x.id === p.id);
+  if (found && found.cantidad >= Number(p.stock)) {
+    mostrarMensaje(mensajePago, "No hay más unidades disponibles.", "error"); return;
   }
+  if (found) found.cantidad++;
+  else carrito.push({ id: p.id, nombre: p.name, precio: Number(p.price), cantidad: 1 });
   mostrarCarrito();
 }
-
 function sumarUno(id) {
-  const item = carrito.find((i) => i.id === id);
-  if (!item) return;
-  item.cantidad++;
-  mostrarCarrito();
+  const item = carrito.find(x => x.id === id), p = productos.find(x => x.id === id);
+  if (!item || !p) return;
+  if (item.cantidad >= Number(p.stock)) { mostrarMensaje(mensajePago, "No hay más unidades disponibles.", "error"); return; }
+  item.cantidad++; mostrarCarrito();
 }
-
 function quitarUno(id) {
-  const item = carrito.find((i) => i.id === id);
-  if (!item) return;
-  item.cantidad--;
-  if (item.cantidad <= 0) {
-    eliminar(id);
-    return;
-  }
-  mostrarCarrito();
+  const item = carrito.find(x => x.id === id); if (!item) return;
+  item.cantidad--; if (item.cantidad <= 0) eliminar(id); else mostrarCarrito();
 }
-
-function eliminar(id) {
-  carrito = carrito.filter((item) => item.id !== id);
-  mostrarCarrito();
-}
-
+function eliminar(id) { carrito = carrito.filter(x => x.id !== id); mostrarCarrito(); }
 function mostrarCarrito() {
   carritoLista.innerHTML = "";
   carritoVacio.classList.toggle("oculto", carrito.length > 0);
-
-  let total = 0;
-  let unidades = 0;
-
-  carrito.forEach((item) => {
-    total += item.precio * item.cantidad;
-    unidades += item.cantidad;
-
-    const li = document.createElement("li");
-    li.className = "item-carrito";
-
-    const info = document.createElement("div");
-    info.className = "info-item";
-
-    const nombre = document.createElement("strong");
-    nombre.textContent = item.nombre;
-
-    const detalle = document.createElement("span");
-    detalle.className = "texto-suave";
-    detalle.textContent = `${item.cantidad} x ${formatoPrecio(item.precio)} = ${formatoPrecio(item.precio * item.cantidad)}`;
-
-    info.append(nombre, detalle);
-
-    const controles = document.createElement("div");
-    controles.className = "controles";
-
-    const btnMenos = document.createElement("button");
-    btnMenos.className = "control";
-    btnMenos.textContent = "-";
-    btnMenos.addEventListener("click", () => quitarUno(item.id));
-
-    const btnMas = document.createElement("button");
-    btnMas.className = "control";
-    btnMas.textContent = "+";
-    btnMas.addEventListener("click", () => sumarUno(item.id));
-
-    const btnEliminar = document.createElement("button");
-    btnEliminar.className = "boton-eliminar";
-    btnEliminar.textContent = "Eliminar";
-    btnEliminar.addEventListener("click", () => eliminar(item.id));
-
-    controles.append(btnMenos, btnMas, btnEliminar);
-    li.append(info, controles);
-    carritoLista.appendChild(li);
+  let total = 0, unidades = 0;
+  carrito.forEach(item => {
+    total += item.precio * item.cantidad; unidades += item.cantidad;
+    const li = document.createElement("li"); li.className = "item-carrito";
+    const info = document.createElement("div"); info.className = "info-item";
+    const strong = document.createElement("strong"); strong.textContent = item.nombre;
+    const detail = document.createElement("span"); detail.className = "texto-suave";
+    detail.textContent = `${item.cantidad} x ${formatoPrecio(item.precio)} = ${formatoPrecio(item.precio * item.cantidad)}`;
+    info.append(strong, detail);
+    const controls = document.createElement("div"); controls.className = "controles";
+    const less = document.createElement("button"); less.className = "control"; less.textContent = "−"; less.addEventListener("click", () => quitarUno(item.id));
+    const more = document.createElement("button"); more.className = "control"; more.textContent = "+"; more.addEventListener("click", () => sumarUno(item.id));
+    const del = document.createElement("button"); del.className = "boton-eliminar"; del.textContent = "Eliminar"; del.addEventListener("click", () => eliminar(item.id));
+    controls.append(less, more, del); li.append(info, controls); carritoLista.appendChild(li);
   });
-
-  totalSpan.textContent = formatoPrecio(total);
-  contador.textContent = unidades;
-  btnPagar.disabled = carrito.length === 0;
+  totalSpan.textContent = formatoPrecio(total); contador.textContent = unidades; btnPagar.disabled = carrito.length === 0;
 }
-
 async function pagar() {
-  if (carrito.length === 0) return;
-
-  mostrarMensaje(mensajePago, "", "");
-  btnPagar.disabled = true;
-  btnPagar.textContent = "Procesando...";
-
-  const totalPedido = carrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
-
+  if (!carrito.length || !tokenSesion) return;
+  btnPagar.disabled = true; btnPagar.textContent = "Procesando...";
+  mostrarMensaje(mensajePago, "");
   try {
-    const respuesta = await fetch(`${API}/orders`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: usuarioActual,
-        items: carrito.map((item) => ({ id: item.id, cantidad: item.cantidad }))
-      })
+    const r = await fetch(`${API}/orders`, {
+      method: "POST", headers: authHeaders(),
+      body: JSON.stringify({ items: carrito.map(x => ({ id: x.id, cantidad: x.cantidad })) })
     });
-    const datos = await respuesta.json().catch(() => ({}));
-
-    if (respuesta.ok) {
-      carrito = [];
-      mostrarCarrito();
-      mostrarMensaje(mensajePago, `Pago aprobado. Pedido #${datos.pedido} por ${formatoPrecio(datos.total)}`, "exito");
-      cargarProductos();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      mostrarMensaje(mensajePago, d.mensaje || "No se pudo registrar el pedido.", "error");
+      if (r.status === 401) { await cerrarSesion(); mostrarMensaje(errorLogin, "La sesión expiró. Inicia sesión otra vez.", "error"); }
       return;
     }
-
-    carrito = [];
-    mostrarCarrito();
-    mostrarMensaje(mensajePago, `Pago simulado aprobado por ${formatoPrecio(totalPedido)}`, "exito");
-  } catch (error) {
-    carrito = [];
-    mostrarCarrito();
-    mostrarMensaje(mensajePago, `Pago simulado aprobado por ${formatoPrecio(totalPedido)}`, "exito");
-  } finally {
-    btnPagar.textContent = "Pagar";
-    btnPagar.disabled = carrito.length === 0;
+    carrito = []; mostrarCarrito();
+    mostrarMensaje(mensajePago, `Pedido #${d.pedido} registrado por ${formatoPrecio(d.total)}.`, "exito");
+    await cargarProductos();
+  } catch { mostrarMensaje(mensajePago, "No hay conexión con el servidor.", "error"); }
+  finally { btnPagar.textContent = "Pagar"; btnPagar.disabled = carrito.length === 0; }
+}
+async function cargarUsuarios() {
+  const tbody = $("lista-usuarios"), msg = $("mensaje-admin");
+  tbody.innerHTML = "<tr><td colspan='4'>Cargando...</td></tr>";
+  try {
+    const r = await fetch(`${API}/admin/users`, { headers: authHeaders() });
+    const users = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(users)) {
+      tbody.innerHTML = "<tr><td colspan='4'>No se pudo cargar la lista.</td></tr>";
+      mostrarMensaje(msg, users.mensaje || "Acceso denegado.", "error"); return;
+    }
+    tbody.innerHTML = "";
+    users.forEach(u => {
+      const tr = document.createElement("tr");
+      const name = document.createElement("td"); name.textContent = u.username;
+      const role = document.createElement("td"); role.textContent = u.rol;
+      const state = document.createElement("td");
+      state.textContent = !u.activo ? "Desactivado" : (u.debe_cambiar_password ? "Debe cambiar contraseña" : "Activo");
+      const action = document.createElement("td");
+      if (u.activo && u.rol !== "ADMINISTRADOR" && u.username !== usuarioActual) {
+        const b = document.createElement("button"); b.className = "boton-secundario boton-tabla";
+        b.textContent = "Restablecer contraseña"; b.addEventListener("click", () => resetPassword(u.username)); action.appendChild(b);
+      } else action.textContent = "—";
+      tr.append(name, role, state, action); tbody.appendChild(tr);
+    });
+    mostrarMensaje(msg, `${users.length} cuentas encontradas.`, "exito");
+  } catch { tbody.innerHTML = "<tr><td colspan='4'>Error de conexión.</td></tr>"; mostrarMensaje(msg, "No hay conexión con el servidor.", "error"); }
+}
+async function resetPassword(username) {
+  if (!confirm(`Confirma que verificaste la identidad de ${username} antes de restablecer su contraseña.`)) return;
+  const result = $("resultado-temporal"); result.classList.add("oculto"); result.innerHTML = "";
+  try {
+    const r = await fetch(`${API}/admin/reset-password`, {
+      method: "POST", headers: authHeaders(), body: JSON.stringify({ username })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { mostrarMensaje($("mensaje-admin"), d.mensaje || "No se pudo restablecer.", "error"); return; }
+    const title = document.createElement("strong"); title.textContent = `Contraseña temporal de ${d.username}:`;
+    const code = document.createElement("code"); code.textContent = d.temporaryPassword;
+    const note = document.createElement("p"); note.textContent = "Entrégala directamente al usuario. Deberá cambiarla al iniciar sesión.";
+    const copy = document.createElement("button"); copy.className = "boton-secundario boton-auto"; copy.textContent = "Copiar";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(d.temporaryPassword); copy.textContent = "Copiada"; }
+      catch { mostrarMensaje($("mensaje-admin"), "Selecciona y copia la contraseña manualmente.", "error"); }
+    });
+    result.append(title, code, note, copy); result.classList.remove("oculto");
+    mostrarMensaje($("mensaje-admin"), "Contraseña temporal generada; las sesiones anteriores fueron revocadas.", "exito");
+    await cargarUsuarios();
+  } catch { mostrarMensaje($("mensaje-admin"), "No hay conexión con el servidor.", "error"); }
+}
+async function desactivarCuenta() {
+  const password = $("clave-eliminar").value;
+  if (!password) { mostrarMensaje($("mensaje-cuenta"), "Escribe tu contraseña.", "error"); return; }
+  if (!confirm("¿Desactivar tu cuenta? El historial de pedidos se conservará.")) return;
+  const b = $("btn-eliminar-cuenta"); b.disabled = true;
+  try {
+    const r = await fetch(`${API}/account/delete`, {
+      method: "POST", headers: authHeaders(), body: JSON.stringify({ password })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { mostrarMensaje($("mensaje-cuenta"), d.mensaje || "No se pudo desactivar.", "error"); return; }
+    cerrarInterfaz(); mostrarMensaje(errorLogin, d.mensaje || "Cuenta desactivada.", "exito");
+  } catch { mostrarMensaje($("mensaje-cuenta"), "No hay conexión con el servidor.", "error"); }
+  finally { b.disabled = false; }
+}
+async function cerrarSesion() {
+  const token = tokenSesion;
+  if (token) {
+    try { await fetch(`${API}/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }); }
+    catch { /* Se limpia la sesión local aunque falle la petición. */ }
   }
+  cerrarInterfaz();
 }
 
-function cerrarSesion() {
-  carrito = [];
-  usuarioActual = "";
-  claveInput.value = "";
-  claveInput.type = "password";
-  mostrarClave.checked = false;
-  mostrarCarrito();
-  mostrarMensaje(mensajePago, "", "");
-  tienda.classList.add("oculto");
-  infoUsuario.classList.add("oculto");
-  mostrarLogin();
-}
-
-document.getElementById("btn-login").addEventListener("click", iniciarSesion);
-document.getElementById("btn-ir-registro").addEventListener("click", mostrarRegistro);
-document.getElementById("btn-registrar").addEventListener("click", registrarse);
-document.getElementById("btn-volver-login").addEventListener("click", mostrarLogin);
-document.getElementById("btn-salir").addEventListener("click", cerrarSesion);
+$("btn-login").addEventListener("click", iniciarSesion);
+$("btn-ir-registro").addEventListener("click", mostrarRegistro);
+$("btn-registrar").addEventListener("click", registrarse);
+$("btn-volver-login").addEventListener("click", mostrarLogin);
+$("btn-salir").addEventListener("click", cerrarSesion);
 btnPagar.addEventListener("click", pagar);
-
-usuarioInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") claveInput.focus();
-});
-claveInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") iniciarSesion();
-});
-nuevaClaveInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") registrarse();
-});
-mostrarClave.addEventListener("change", () => {
-  claveInput.type = mostrarClave.checked ? "text" : "password";
-});
+usuarioInput.addEventListener("keydown", e => { if (e.key === "Enter") claveInput.focus(); });
+claveInput.addEventListener("keydown", e => { if (e.key === "Enter") iniciarSesion(); });
+nuevaClaveInput.addEventListener("keydown", e => { if (e.key === "Enter") registrarse(); });
+mostrarClave.addEventListener("change", () => { claveInput.type = mostrarClave.checked ? "text" : "password"; });
 buscador.addEventListener("input", mostrarProductos);
 
+crearPaneles();
 mostrarCarrito();
