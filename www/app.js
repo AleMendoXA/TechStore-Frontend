@@ -1,6 +1,6 @@
 // TECHSTORE - Frontend conectado al backend con sesiones Bearer
 // Para probar en el PC con el backend local encendido:
-const API = "http://localhost:3000/api";
+const API = "https://techstore-backend-b8qh.onrender.com/api";
 // Para publicar en Render, cambiar la línea anterior por:
 // const API = "https://techstore-backend-b8qh.onrender.com/api";
 const IMAGENES = "https://techstore-visual.onrender.com/";
