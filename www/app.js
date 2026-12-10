@@ -1,4 +1,3 @@
-```javascript
 // TECHSTORE - Frontend conectado al backend con sesiones Bearer
 const API = "https://techstore-backend-b8qh.onrender.com/api";
 const IMAGENES = "https://techstore-visual.onrender.com/";
@@ -686,6 +685,11 @@ async function cerrarSesion() {
 
 $("btn-login").addEventListener("click", iniciarSesion);
 
+// NUEVO: mensaje de recuperación (el administrador restablece la contraseña)
+$("btn-olvide").addEventListener("click", () => {
+  mostrarMensaje(errorLogin, "Debes solicitar al administrador de TechStore el restablecimiento de tu contraseña.", "");
+});
+
 $("btn-ir-registro").addEventListener("click", mostrarRegistro);
 $("btn-registrar").addEventListener("click", registrarse);
 $("btn-volver-login").addEventListener("click", mostrarLogin);
@@ -712,4 +716,3 @@ buscador.addEventListener("input", mostrarProductos);
 
 crearPaneles();
 mostrarCarrito();
-```
