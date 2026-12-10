@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="es">
 
@@ -13,10 +13,8 @@
 
   <!-- ENCABEZADO -->
   <header class="encabezado">
-
     <div class="marca">
       <span class="logo">🛒</span>
-
       <div>
         <h1>TechStore</h1>
         <p>Tienda electronica</p>
@@ -29,9 +27,7 @@
         Cerrar sesion
       </button>
     </div>
-
   </header>
-
 
   <!-- INICIO DE SESION -->
   <main id="login" class="tarjeta-login">
@@ -73,14 +69,6 @@
       Entrar
     </button>
 
-    <button id="btn-olvido" class="boton-secundario">
-      ¿Olvidaste tu contraseña?
-    </button>
-
-    <p id="mensaje-olvido" class="texto-suave centrado oculto">
-      Solicita al administrador una contraseña temporal para recuperar tu cuenta.
-    </p>
-
     <p id="error-login" class="mensaje"></p>
 
     <p class="texto-suave centrado">
@@ -93,7 +81,6 @@
 
   </main>
 
-
   <!-- REGISTRO -->
   <main id="registro" class="tarjeta-login oculto">
 
@@ -104,6 +91,17 @@
     <p class="texto-suave centrado">
       Crea tu cuenta para entrar a la tienda electronica
     </p>
+
+    <label class="campo">
+      Correo electrónico
+      <input
+        id="nuevo-correo"
+        type="email"
+        placeholder="ejemplo@correo.com"
+        autocomplete="email"
+        required
+      >
+    </label>
 
     <label class="campo">
       Usuario nuevo
@@ -137,7 +135,6 @@
 
   </main>
 
-
   <!-- TIENDA -->
   <main id="tienda" class="contenedor oculto">
 
@@ -160,7 +157,6 @@
       </p>
 
     </section>
-
 
     <!-- CARRITO -->
     <aside class="carrito">
@@ -195,3 +191,4 @@
 
 </body>
 </html>
+```
